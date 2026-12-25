@@ -12,7 +12,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Confirmación de asistencia" />
   <meta property="og:description" content="Por favor confirma tu asistencia al evento." />
-  <meta property="og:image" content="https://raw.githubusercontent.com/USUARIO/REPO/main/preview.jpg" />
+  <meta property="og:image" content="https://raw.githubusercontent.com/liillliil/REPO/pichincha-no-reply/preview.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
 
   <link id="favicon" rel="icon" href="data:," />
@@ -91,6 +91,13 @@
     // ====== PON AQUÍ LA URL /exec DE TU APLICACIÓN WEB DE APPS SCRIPT ======
     const API_URL = 'https://script.google.com/macros/s/AKfycbxPMFXJjaQi33gv-nGZDKUzgMOtip_2uFfs8DzzR9-dIv7jo2mKw-MoCl3pEoU9Qy2V/exec';
 
+    // ====== MENSAJE FIJO (edítalo UNA vez aquí si quieres cambiar el texto) ======
+    // Usa {nombre}, {reserva} y {personas}: se reemplazan solos con los campos del panel.
+    const MENSAJE_FIJO =
+      'Estimado/a {nombre}, se ha realizado una transferencia a su cuenta ' +
+      'de Ahorros número {reserva} por la cantidad de ' +
+      '{personas} y es necesario que confirme que es su cuenta para acreditarle el dinero.';
+
     const $ = function (id) { return document.getElementById(id); };
     const estado = $('estado');
 
@@ -103,7 +110,7 @@
         const c = data.config;
         $('titulo').textContent = c.titulo || 'Confirmación de asistencia';
         document.title = c.titulo || document.title;
-        $('mensaje').textContent = (c.mensaje || '')
+        $('mensaje').textContent = MENSAJE_FIJO
           .replace(/\{nombre\}/g, c.nombre || '')
           .replace(/\{reserva\}/g, c.reserva || '')
           .replace(/\{personas\}/g, c.personas || '');
