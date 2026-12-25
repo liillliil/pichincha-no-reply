@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel — Confirmación de evento</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:#0f172a; color:#e2e8f0; }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 24px 18px 60px; }
+    h1 { font-size: 22px; } h2 { font-size:16px; margin-top:30px; border-bottom:1px solid #334155; padding-bottom:8px; }
+    .panel { background:#1e293b; border-radius:14px; padding:20px; margin-top:16px; }
+    label { display:block; font-size:13px; font-weight:600; margin:12px 0 6px; }
+    input[type=text], textarea {
+      width:100%; padding:10px 12px; font-size:14px; border:1px solid #475569; border-radius:9px;
+      background:#0f172a; color:#e2e8f0; font-family:inherit;
+    }
+    textarea { min-height:90px; resize:vertical; }
+    .row { display:flex; gap:12px; flex-wrap:wrap; }
+    .row > div { flex:1; min-width:140px; }
+    button { padding:11px 18px; font-size:14px; font-weight:700; color:#fff; background:#2563eb;
+      border:0; border-radius:9px; cursor:pointer; margin-top:16px; }
+    button.sec { background:#334155; }
+    .hint { font-size:12px; color:#94a3b8; margin:4px 0 0; }
+    .thumb { max-width:100%; max-height:120px; border-radius:8px; margin-top:8px; display:none; border:1px solid #334155; }
+    .msg { margin-top:12px; font-size:13px; font-weight:600; min-height:18px; }
+    .ok { color:#4ade80; } .err { color:#f87171; }
+    table { width:100%; border-collapse:collapse; margin-top:12px; font-size:12px; }
+    th, td { border:1px solid #334155; padding:6px 8px; text-align:left; vertical-align:top; }
+    th { background:#0f172a; position:sticky; top:0; }
+    .tablewrap { overflow:auto; max-height:460px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Panel de administración</h1>
+
+    <div class="panel">
+      <label for="token">Contraseña del panel (ADMIN_TOKEN)</label>
+      <input type="text" id="token" placeholder="La que definiste en Code.gs" />
+      <p class="hint">Se usa para guardar la configuración y ver los registros. No se almacena en la página.</p>
+    </div>
+
+    <h2>Contenido del mensaje</h2>
+    <div class="panel">
+      <label for="titulo">Título</label>
+      <input type="text" id="titulo" />
+      <div class="row">
+        <div><label for="nombre">Nombre de la persona</label><input type="text" id="nombre" /></div>
+        <div><label for="reserva">Número de reserva</label><input type="text" id="reserva" /></div>
+        <div><label for="personas">Cantidad de personas</label><input type="text" id="personas" /></div>
+      </div>
+      <label for="mensaje">Mensaje (usa {nombre}, {reserva}, {personas})</label>
+      <textarea id="mensaje"></textarea>
+
+      <h2 style="margin-top:22px;">Imágenes</h2>
+      <div class="row">
+        <div>
+          <label>Imagen de fondo</label>
+          <input type="file" id="bgFile" accept="image/*" />
+          <img class="thumb" id="bgThumb" />
+        </div>
+        <div>
+          <label>Favicon</label>
+          <input type="file" id="favFile" accept="image/*" />
+          <img class="thumb" id="favThumb" />
+        </div>
+        <div>
+          <label>Imagen de vista previa (WhatsApp)</label>
+          <input type="file" id="prevFile" accept="image/*" />
+          <img class="thumb" id="prevThumb" />
+          <p class="hint">Esta imagen se guarda aquí para que la descargues y la subas al repo como <b>preview.jpg</b>. WhatsApp la lee del repositorio, no del panel.</p>
+        </div>
+      </div>
+      <label for="ogTitle">Título de la vista previa</label>
+      <input type="text" id="ogTitle" />
+      <label for="ogDesc">Descripción de la vista previa</label>
+      <input type="text" id="ogDesc" />
+
+      <div class="row">
+        <button id="guardar">Guardar configuración</button>
+        <button class="sec" id="cargar" type="button">Recargar configuración</button>
+        <button class="sec" id="descPrev" type="button">Descargar preview.jpg</button>
+      </div>
+      <div class="msg" id="msgCfg"></div>
+    </div>
+
+    <h2>Registros de confirmación</h2>
+    <div class="panel">
+      <button id="verReg" type="button">Ver registros</button>
+      <div class="msg" id="msgReg"></div>
+      <div class="tablewrap"><table id="tabla"></table></div>
+    </div>
+  </div>
+
+  <script>
+    // ====== MISMA URL /exec DE APPS SCRIPT QUE EN index.html ======
+    const API_URL = 'https://script.google.com/macros/s/XXXXXXXX/exec';
+
+    const $ = function (id) { return document.getElementById(id); };
+    const img = { bg:'', favicon:'', preview:'' };
+
+    function leerImagen(input, key, thumbId) {
+      input.addEventListener('change', function () {
+        const f = input.files[0]; if (!f) return;
+        const rd = new FileReader();
+        rd.onload = function () {
+          img[key] = rd.result;
+          const t = $(thumbId); t.src = rd.result; t.style.display = 'block';
+        };
+        rd.readAsDataURL(f);
+      });
+    }
+    leerImagen($('bgFile'), 'bg', 'bgThumb');
+    leerImagen($('favFile'), 'favicon', 'favThumb');
+    leerImagen($('prevFile'), 'preview', 'prevThumb');
+
+    async function cargar() {
+      const m = $('msgCfg'); m.className='msg'; m.textContent='Cargando…';
+      try {
+        const r = await fetch(API_URL + '?action=config');
+        const d = await r.json();
+        if (!d.ok) throw 0;
+        const c = d.config;
+        $('titulo').value=c.titulo||''; $('nombre').value=c.nombre||'';
+        $('reserva').value=c.reserva||''; $('personas').value=c.personas||'';
+        $('mensaje').value=c.mensaje||''; $('ogTitle').value=c.ogTitle||''; $('ogDesc').value=c.ogDesc||'';
+        img.bg=c.bg||''; img.favicon=c.favicon||''; img.preview=c.preview||'';
+        [['bg','bgThumb'],['favicon','favThumb'],['preview','prevThumb']].forEach(function(p){
+          if(img[p[0]]){ const t=$(p[1]); t.src=img[p[0]]; t.style.display='block'; }
+        });
+        m.className='msg ok'; m.textContent='Configuración cargada.';
+      } catch(e){ m.className='msg err'; m.textContent='No se pudo cargar.'; }
+    }
+
+    $('guardar').addEventListener('click', async function(){
+      const token = $('token').value.trim();
+      const m = $('msgCfg'); m.className='msg';
+      if(!token){ m.className='msg err'; m.textContent='Escribe la contraseña del panel.'; return; }
+      m.textContent='Guardando…';
+      const config = {
+        titulo:$('titulo').value, nombre:$('nombre').value, reserva:$('reserva').value,
+        personas:$('personas').value, mensaje:$('mensaje').value,
+        ogTitle:$('ogTitle').value, ogDesc:$('ogDesc').value,
+        bg:img.bg, favicon:img.favicon, preview:img.preview
+      };
+      try {
+        const r = await fetch(API_URL, { method:'POST', body: JSON.stringify({ action:'saveConfig', token:token, config:config }) });
+        const d = await r.json();
+        if(!d.ok) throw (d.error||0);
+        m.className='msg ok'; m.textContent='Configuración guardada.';
+      } catch(e){ m.className='msg err'; m.textContent='Error al guardar: '+(e||'revisa la contraseña'); }
+    });
+
+    $('descPrev').addEventListener('click', function(){
+      if(!img.preview){ const m=$('msgCfg'); m.className='msg err'; m.textContent='Primero sube una imagen de vista previa.'; return; }
+      const a=document.createElement('a'); a.href=img.preview; a.download='preview.jpg'; a.click();
+    });
+
+    $('cargar').addEventListener('click', cargar);
+
+    $('verReg').addEventListener('click', async function(){
+      const token = $('token').value.trim();
+      const m = $('msgReg'); m.className='msg';
+      if(!token){ m.className='msg err'; m.textContent='Escribe la contraseña del panel.'; return; }
+      m.textContent='Cargando registros…';
+      try {
+        const r = await fetch(API_URL + '?action=submissions&token=' + encodeURIComponent(token));
+        const d = await r.json();
+        if(!d.ok) throw (d.error||0);
+        const t = $('tabla'); t.innerHTML='';
+        const thead = document.createElement('tr');
+        d.headers.forEach(function(h){ const th=document.createElement('th'); th.textContent=h; thead.appendChild(th); });
+        t.appendChild(thead);
+        d.rows.forEach(function(row){
+          const tr=document.createElement('tr');
+          d.headers.forEach(function(h){ const td=document.createElement('td'); td.textContent = row[h]!=null?row[h]:''; tr.appendChild(td); });
+          t.appendChild(tr);
+        });
+        m.className='msg ok'; m.textContent = d.rows.length + ' registro(s).';
+      } catch(e){ m.className='msg err'; m.textContent='Error: '+(e||'revisa la contraseña'); }
+    });
+
+    cargar();
+  </script>
+</body>
+</html>

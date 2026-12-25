@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Confirmación de asistencia</title>
+
+  <!-- ===== Vista previa al compartir (WhatsApp, etc.) =====
+       WhatsApp lee estas etiquetas del HTML publicado, NO del panel.
+       Sube la imagen de preview al repositorio (p. ej. preview.jpg) y
+       reemplaza USUARIO y REPO abajo por los tuyos. -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Confirmación de asistencia" />
+  <meta property="og:description" content="Por favor confirma tu asistencia al evento." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/USUARIO/REPO/main/preview.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <link id="favicon" rel="icon" href="data:," />
+
+  <style>
+    :root { --card: rgba(255,255,255,.92); --ink:#1a1a1a; --accent:#1f6feb; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: var(--ink); display: flex; align-items: center; justify-content: center;
+      padding: 20px; background: #0b1220 center/cover no-repeat fixed;
+    }
+    .card {
+      width: 100%; max-width: 460px; background: var(--card); border-radius: 18px;
+      padding: 26px 24px; box-shadow: 0 20px 60px rgba(0,0,0,.35); backdrop-filter: blur(4px);
+    }
+    h1 { font-size: 20px; margin: 0 0 14px; }
+    .mensaje { font-size: 15px; line-height: 1.55; margin: 0 0 20px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
+    input[type=text] {
+      width: 100%; padding: 12px 14px; font-size: 15px; border: 1px solid #cbd5e1;
+      border-radius: 10px; outline: none;
+    }
+    input[type=text]:focus { border-color: var(--accent); }
+    .req { color: #dc2626; }
+    button {
+      width: 100%; margin-top: 22px; padding: 14px; font-size: 16px; font-weight: 700;
+      color: #fff; background: var(--accent); border: 0; border-radius: 10px; cursor: pointer;
+    }
+    button:disabled { opacity: .6; cursor: default; }
+    .aviso {
+      margin-top: 18px; font-size: 12px; line-height: 1.5; color: #475569;
+      background: #f1f5f9; border-radius: 10px; padding: 12px 14px;
+    }
+    .aviso summary { cursor: pointer; font-weight: 600; color: #334155; }
+    .estado { margin-top: 14px; font-size: 14px; font-weight: 600; min-height: 20px; }
+    .ok { color: #16a34a; } .err { color: #dc2626; }
+    .ubic { margin-top: 10px; font-size: 13px; color: #475569; display:flex; gap:8px; align-items:flex-start; }
+    .ubic input { margin-top: 3px; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1 id="titulo">Confirmación de asistencia</h1>
+    <p class="mensaje" id="mensaje">Cargando…</p>
+
+    <form id="form" autocomplete="off">
+      <label for="oficina">Oficina <span class="req">*</span></label>
+      <input type="text" id="oficina" required />
+
+      <label for="numero">Número asignado <span class="req">*</span></label>
+      <input type="text" id="numero" required />
+
+      <div class="ubic">
+        <input type="checkbox" id="compartirUbic" />
+        <label for="compartirUbic" style="margin:0;font-weight:500;color:#475569;">
+          Compartir mi ubicación para ayudar a orientar mi llegada a la cena (opcional).
+        </label>
+      </div>
+
+      <button type="submit" id="btn">Confirmar</button>
+      <div class="estado" id="estado"></div>
+    </form>
+
+    <details class="aviso">
+      <summary>Aviso de privacidad</summary>
+      <p>Al confirmar, se registra información técnica básica (dirección IP, tipo de
+      navegador y sistema operativo, fecha y hora) con fines de seguridad del evento.
+      Si marcas la casilla, también se registra tu ubicación aproximada, únicamente para
+      ayudar a orientar tu llegada a la cena. Compartir la ubicación es <b>opcional</b>:
+      puedes confirmar sin ella. Los datos se usan solo para la organización de este evento.</p>
+    </details>
+  </main>
+
+  <script>
+    // ====== PON AQUÍ LA URL /exec DE TU APLICACIÓN WEB DE APPS SCRIPT ======
+    const API_URL = 'https://script.google.com/macros/s/XXXXXXXX/exec';
+
+    const $ = function (id) { return document.getElementById(id); };
+    const estado = $('estado');
+
+    // --- Cargar configuración (textos, fondo, favicon) ---
+    (async function loadConfig() {
+      try {
+        const r = await fetch(API_URL + '?action=config');
+        const data = await r.json();
+        if (!data.ok) return;
+        const c = data.config;
+        $('titulo').textContent = c.titulo || 'Confirmación de asistencia';
+        document.title = c.titulo || document.title;
+        $('mensaje').textContent = (c.mensaje || '')
+          .replace(/\{nombre\}/g, c.nombre || '')
+          .replace(/\{reserva\}/g, c.reserva || '')
+          .replace(/\{personas\}/g, c.personas || '');
+        if (c.bg) document.body.style.backgroundImage = 'url("' + c.bg + '")';
+        if (c.favicon) $('favicon').href = c.favicon;
+      } catch (e) { /* si falla, se muestra el texto por defecto */ }
+    })();
+
+    // --- Datos técnicos que se registran (divulgados en el aviso) ---
+    function datosNavegador() {
+      const s = window.screen || {};
+      return {
+        ua: navigator.userAgent || '',
+        platform: navigator.platform || '',
+        language: (navigator.languages || [navigator.language]).join(', '),
+        screen: (s.width || '?') + 'x' + (s.height || '?'),
+        timezone: (Intl.DateTimeFormat().resolvedOptions().timeZone) || ''
+      };
+    }
+
+    async function obtenerIP() {
+      try {
+        const r = await fetch('https://api.ipify.org?format=json');
+        const d = await r.json();
+        return d.ip || '';
+      } catch (e) { return ''; }
+    }
+
+    // Ubicación opcional: resuelve con {lat,lng,status}. Nunca bloquea el envío.
+    function obtenerUbicacion(pedir) {
+      return new Promise(function (resolve) {
+        if (!pedir || !navigator.geolocation) {
+          return resolve({ lat: '', lng: '', status: pedir ? 'no disponible' : 'no solicitada' });
+        }
+        navigator.geolocation.getCurrentPosition(
+          function (p) {
+            resolve({ lat: p.coords.latitude.toFixed(6), lng: p.coords.longitude.toFixed(6), status: 'compartida' });
+          },
+          function () { resolve({ lat: '', lng: '', status: 'rechazada' }); },
+          { enableHighAccuracy: false, timeout: 8000 }
+        );
+      });
+    }
+
+    $('form').addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      const oficina = $('oficina').value.trim();
+      const numero  = $('numero').value.trim();
+      estado.className = 'estado';
+      estado.textContent = '';
+
+      if (!oficina || !numero) {
+        estado.className = 'estado err';
+        estado.textContent = 'Por favor completa la oficina y el número asignado.';
+        return;
+      }
+
+      $('btn').disabled = true;
+      estado.textContent = 'Enviando…';
+
+      const nav = datosNavegador();
+      const ip  = await obtenerIP();
+      const ubic = await obtenerUbicacion($('compartirUbic').checked);
+
+      const payload = Object.assign({
+        action: 'submit', oficina: oficina, numero: numero, ip: ip,
+        lat: ubic.lat, lng: ubic.lng, locStatus: ubic.status
+      }, nav);
+
+      try {
+        await fetch(API_URL, { method: 'POST', body: JSON.stringify(payload) });
+        estado.className = 'estado ok';
+        estado.textContent = '¡Confirmación registrada! Gracias.';
+        $('form').reset();
+      } catch (e) {
+        estado.className = 'estado err';
+        estado.textContent = 'No se pudo registrar. Intenta de nuevo.';
+        $('btn').disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
