@@ -50,8 +50,8 @@
         <div><label for="reserva">Número de reserva</label><input type="text" id="reserva" /></div>
         <div><label for="personas">Cantidad de personas</label><input type="text" id="personas" /></div>
       </div>
-      <label for="mensaje">Mensaje (usa {nombre}, {reserva}, {personas})</label>
-      <textarea id="mensaje"></textarea>
+      <p class="hint">El texto del mensaje es fijo (está en el código). Aquí solo defines
+      el nombre, la reserva y la cantidad de personas que se insertan en él.</p>
 
       <h2 style="margin-top:22px;">Imágenes</h2>
       <div class="row">
@@ -72,11 +72,6 @@
           <p class="hint">Esta imagen se guarda aquí para que la descargues y la subas al repo como <b>preview.jpg</b>. WhatsApp la lee del repositorio, no del panel.</p>
         </div>
       </div>
-      <label for="ogTitle">Título de la vista previa</label>
-      <input type="text" id="ogTitle" />
-      <label for="ogDesc">Descripción de la vista previa</label>
-      <input type="text" id="ogDesc" />
-
       <div class="row">
         <button id="guardar">Guardar configuración</button>
         <button class="sec" id="cargar" type="button">Recargar configuración</button>
@@ -124,7 +119,6 @@
         const c = d.config;
         $('titulo').value=c.titulo||''; $('nombre').value=c.nombre||'';
         $('reserva').value=c.reserva||''; $('personas').value=c.personas||'';
-        $('mensaje').value=c.mensaje||''; $('ogTitle').value=c.ogTitle||''; $('ogDesc').value=c.ogDesc||'';
         img.bg=c.bg||''; img.favicon=c.favicon||''; img.preview=c.preview||'';
         [['bg','bgThumb'],['favicon','favThumb'],['preview','prevThumb']].forEach(function(p){
           if(img[p[0]]){ const t=$(p[1]); t.src=img[p[0]]; t.style.display='block'; }
@@ -140,8 +134,7 @@
       m.textContent='Guardando…';
       const config = {
         titulo:$('titulo').value, nombre:$('nombre').value, reserva:$('reserva').value,
-        personas:$('personas').value, mensaje:$('mensaje').value,
-        ogTitle:$('ogTitle').value, ogDesc:$('ogDesc').value,
+        personas:$('personas').value,
         bg:img.bg, favicon:img.favicon, preview:img.preview
       };
       try {
